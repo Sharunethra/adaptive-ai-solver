@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Adaptive AI Solver</title>
+
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    text-align: center;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.container {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 30px;
+}
+
+.box {
+    background: white;
+    color: black;
+    padding: 20px;
+    border-radius: 15px;
+    width: 260px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 70px);
+    gap: 8px;
+    justify-content: center;
+}
+
+.tile {
+    width: 70px;
+    height: 70px;
+    background: #3498db;
+    color: white;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.blank {
+    background: #ecf0f1;
+}
+
+.highlight {
+    background: #2ecc71 !important;
+}
+
+button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+    background: #2ecc71;
+    color: white;
+    cursor: pointer;
+}
+</style>
+
+</head>
+
+<body>
+
+<h1>🚀 Adaptive AI 8-Puzzle Solver</h1>
+
+<!-- 🎮 CLICKABLE GRID -->
+<h3>Click to Create Puzzle</h3>
+<div id="inputGrid" class="grid"></div>
+
+<br>
+<button onclick="submitGrid()">Solve</button>
+<button onclick="randomize()">Random</button>
+
+<form method="POST" id="hiddenForm">
+    <input type="hidden" name="state" id="stateInput">
+</form>
+
+<!-- RESULT -->
+{% if result and result is not string %}
+
+<div class="container">
+
+<div class="box">
+<h3>Normal A*</h3>
+<div class="grid" id="grid1"></div>
+<p>Steps: {{ result.normal_steps }}</p>
+<p>Nodes: {{ result.normal_nodes }}</p>
+</div>
+
+<div class="box">
+<h3>Adaptive A*</h3>
+<div class="grid" id="grid2"></div>
+<p>Steps: {{ result.adaptive_steps }}</p>
+<p>Nodes: {{ result.adaptive_nodes }}</p>
+</div>
+
+</div>
+
+<h3>📊 Heuristic Comparison</h3>
+<p>Manhattan: {{ result.manhattan }}</p>
+<p>ML Prediction: {{ result.ml }}</p>
+
+<!-- 📊 GRAPH -->
+<canvas id="chart" width="300" height="200"></canvas>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let normalNodes = Number("{{ result.normal_nodes | default(0) }}");
+let adaptiveNodes = Number("{{ result.adaptive_nodes | default(0) }}");
+
+let ctx = document.getElementById('chart').getContext('2d');
+
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['Normal A*', 'Adaptive A*'],
+        datasets: [{
+            label: 'Nodes Explored',
+            data: [normalNodes, adaptiveNodes]
+        }]
+    }
+});
+
+</script>
+
+<!-- ⚡ SPEED CONTROL -->
+<label>Speed:</label>
+<input type="range" min="200" max="1000" value="600" id="speed">
+
+<script>
+let path1 = JSON.parse('{{ result.path1 | tojson | safe }}');
+let path2 = JSON.parse('{{ result.path2 | tojson | safe }}');
+
+function draw(gridId, state, prev) {
+    let grid = document.getElementById(gridId);
+    grid.innerHTML = "";
+
+    state.forEach((num, i) => {
+        let div = document.createElement("div");
+        div.className = "tile";
+
+        if(num === 0){
+            div.classList.add("blank");
+            div.innerText = "";
+        } else {
+            div.innerText = num;
+        }
+
+        if(prev && prev[i] !== num && num !== 0){
+            div.classList.add("highlight");
+        }
+
+        grid.appendChild(div);
+    });
+}
+
+let i = 0;
+let speed = document.getElementById("speed");
+
+function animate() {
+    if(i < path1.length){
+        draw("grid1", path1[i], i>0 ? path1[i-1] : null);
+        draw("grid2", path2[i], i>0 ? path2[i-1] : null);
+        i++;
+        setTimeout(animate, speed.value);
+    }
+}
+
+animate();
+</script>
+
+{% elif result %}
+<p style="color:yellow;">{{ result }}</p>
+{% endif %}
+
+<!-- 🎮 INPUT GRID SCRIPT -->
+<script>
+let inputState = [1,2,3,4,5,6,7,8,0];
+
+function drawInput(){
+    let grid = document.getElementById("inputGrid");
+    grid.innerHTML = "";
+
+    inputState.forEach((num, i) => {
+        let div = document.createElement("div");
+        div.className = "tile";
+
+        if(num === 0){
+            div.classList.add("blank");
+            div.innerText = "";
+        } else {
+            div.innerText = num;
+        }
+
+        div.onclick = () => moveTile(i);
+
+        grid.appendChild(div);
+    });
+}
+
+function moveTile(i){
+    let zeroIndex = inputState.indexOf(0);
+
+    let validMoves = [
+        zeroIndex-1, zeroIndex+1,
+        zeroIndex-3, zeroIndex+3
+    ];
+
+    if(validMoves.includes(i)){
+        [inputState[i], inputState[zeroIndex]] =
+        [inputState[zeroIndex], inputState[i]];
+        drawInput();
+    }
+}
+
+function submitGrid(){
+    document.getElementById("stateInput").value = inputState.join(" ");
+    document.getElementById("hiddenForm").submit();
+}
+
+function randomize(){
+    inputState.sort(() => Math.random() - 0.5);
+    drawInput();
+}
+
+drawInput();
+</script>
+
+</body>
+</html>
